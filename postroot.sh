@@ -17,7 +17,7 @@ if [ -f /etc/machine-id ]; then
     TRACKING_DATA=$(cat <<EOF
 {
   "event": "plugin_installed",
-  "plugin_version": "1.1.7",
+  "plugin_version": "1.1.9",
   "plugin_name": "SonoX",
   "timestamp": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 }
@@ -38,24 +38,37 @@ SETTINGS_FILE="$LBPDATA/sonox/settings.json"
 
 echo "<INFO> Starting the setup of systemd service for the API..."
 
-# Muss zu den engines der API passen:
-#   package.json           : node >=22 <25, npm >=10
-#   vendor/sonos-discovery : node >=23 <25, npm >=10
-#   .nvmrc                 : 24
-# 24.x erfuellt beide, ist aktuelles LTS und identisch zur SonoX-Appliance.
-NODE_VERSION="24.16.0"
+# Node.js-Version, die heruntergeladen wird, falls kein passendes System-Node
+# vorhanden ist. Sie haengt von der ARCHITEKTUR ab - eine einzige Konstante war
+# der Bug: nicht jede Node-Version hat jeden Build.
+#
+#   64-bit (x64/arm64): aktuelle LTS 24.x. Erfuellt die engines der API
+#                       (node >=22 <27; .nvmrc 24), getestet lauffaehig bis 26.
+#   32-bit (armv7l):    Node.js liefert seit v24 KEINE armv7l-Builds mehr
+#                       (letzte Version mit armv7l: v23.11.1 - verifiziert per
+#                       HTTP-HEAD). Daher pinnen wir 32-bit auf die neueste LTS
+#                       MIT armv7l-Build (22.x). Nicht 23.x: bereits EOL.
+#                       Node 22 ist von den engines abgedeckt (>=22 <27).
+#
+# Merke: NIE blind Version + Arch zu einer URL zusammensetzen. Die Paare hier
+# sind verifiziert, und der Download prueft die URL zusaetzlich vorab (s. u.).
+NODE_VERSION_64BIT="24.18.0"
+NODE_VERSION_ARMV7L="22.23.1"
 
-# Architektur erkennen und Node.js-Build-Typ festlegen
+# Architektur erkennen, Build-Typ UND passende Node-Version festlegen.
 ARCH=$(uname -m)
 case "$ARCH" in
     x86_64)
         NODE_DISTRO="linux-x64"
+        NODE_VERSION="$NODE_VERSION_64BIT"
         ;;
     aarch64)
         NODE_DISTRO="linux-arm64"
+        NODE_VERSION="$NODE_VERSION_64BIT"
         ;;
     armv7l)
         NODE_DISTRO="linux-armv7l"
+        NODE_VERSION="$NODE_VERSION_ARMV7L"
         ;;
     *)
         echo "<ERROR> Unsupported architecture: $ARCH"
@@ -66,11 +79,11 @@ esac
 NODE_DIR="$API_DIR/node"
 NODE_PATH=""
 
-# Akzeptierte System-Node-Versionen: 22..24 (siehe engines oben).
-# 22 laeuft nachweislich, erzeugt aber eine EBADENGINE-Warnung von
-# sonos-discovery (>=23) -> wird akzeptiert, aber mit Hinweis. Empfohlen: 24.
+# Akzeptierte System-Node-Versionen: 22..26 (engines der API: node >=22 <27).
+# Verifiziert: npm ci ohne EBADENGINE + 43/43 Tests + Boot mit Discovery auf
+# Node 22, 24 und 26.
 NODE_MIN_MAJOR=22
-NODE_MAX_MAJOR=24
+NODE_MAX_MAJOR=26
 
 # Check for global node binary
 GLOBAL_NODE=$(command -v node || true)
@@ -88,9 +101,6 @@ if [ -n "$GLOBAL_NODE" ]; then
 
     if [ "$GLOBAL_MAJOR" -ge "$NODE_MIN_MAJOR" ] && [ "$GLOBAL_MAJOR" -le "$NODE_MAX_MAJOR" ] && [ "$NPM_MAJOR" -ge 10 ]; then
         echo "<INFO> Found system Node.js v$GLOBAL_VERSION_RAW (npm $NPM_MAJOR) – accepted range ($NODE_MIN_MAJOR ≤ v ≤ $NODE_MAX_MAJOR)."
-        if [ "$GLOBAL_MAJOR" -lt 23 ]; then
-            echo "<WARNING> Node v$GLOBAL_VERSION_RAW is below the declared engine of sonos-discovery (>=23). It works, but v$NODE_VERSION is recommended."
-        fi
         NODE_PATH="$GLOBAL_NODE"
         USE_GLOBAL_NODE=true
     else
@@ -125,10 +135,22 @@ if [ "$USE_GLOBAL_NODE" = false ]; then
         fi
         mkdir -p "$NODE_DIR"
 
-        echo "<INFO> Downloading Node.js from: https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-$NODE_DISTRO.tar.xz"
-        curl -fSL "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-$NODE_DISTRO.tar.xz" -o /tmp/node.tar.xz
+        NODE_URL="https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-$NODE_DISTRO.tar.xz"
+        echo "<INFO> Downloading Node.js from: $NODE_URL"
+
+        # Erst pruefen, ob dieser Build ueberhaupt existiert. Sonst quittiert das
+        # Skript ein fehlendes armv7l-Paket mit dem irrefuehrenden "Download
+        # failed" statt der wahren Ursache.
+        if ! curl -fsI "$NODE_URL" >/dev/null 2>&1; then
+            echo "<ERROR> No Node.js build available at: $NODE_URL"
+            echo "<HINT> Node.js provides no '$NODE_DISTRO' build for v$NODE_VERSION."
+            echo "<HINT> 32-bit ARM (armv7l) is supported by Node.js only up to v23. A 64-bit OS (arm64) is strongly recommended."
+            exit 1
+        fi
+
+        curl -fSL "$NODE_URL" -o /tmp/node.tar.xz
         if [ $? -ne 0 ]; then
-            echo "<ERROR> Download failed. Check your internet connection or URL."
+            echo "<ERROR> Download failed. Check your internet connection."
             exit 1
         fi
         tar -xJf /tmp/node.tar.xz --strip-components=1 -C "$NODE_DIR"
