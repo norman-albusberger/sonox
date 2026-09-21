@@ -1,6 +1,9 @@
 SonoX - A Loxberry Plugin for Sonos Speakers [![PayPal donate button](https://img.shields.io/badge/paypal-donate-yellow.svg)](https://www.paypal.com/paypalme/normanalbusberger "Donate to SonoX using Paypal") 
 -------
 You can download the latest release from the [Loxberry Page ](https://wiki.loxberry.de/plugins/sonox/start).
+If you run the latest build of Loxberry use the App Store inside to install the plugin. 
+
+Get more info on https://sonox.net 
 
 
 ***Seamlessly integrate and control your Sonos speakers with Loxone.***
