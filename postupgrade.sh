@@ -21,6 +21,12 @@ else
   echo "<WARNING> No settings.json backup found. Skipping restore."
 fi
 
+# Restore the id and settings of the device report (absent before the first report)
+if ls /tmp/${ARGV1}_upgrade/fleet*.json >/dev/null 2>&1; then
+  echo "<INFO> Restoring fleet.json"
+  cp -p -v /tmp/${ARGV1}_upgrade/fleet*.json $ARGV5/data/plugins/$ARGV3/
+fi
+
 # Restore tts directory
 if [ -d /tmp/${ARGV1}_upgrade/tts ]; then
   echo "<INFO> Restoring tts directory"

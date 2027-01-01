@@ -6,6 +6,14 @@ if [ -z "$LBPBIN" ] || [ -z "$LBPDATA" ]; then
     exit 1
 fi
 
+# Plugin-Version fuer die Meldung unten, aus plugin.cfg statt als Literal: das
+# wurde beim Versionssprung mehrfach vergessen. Die Install-Hooks laufen aus dem
+# entpackten Archiv, in dem plugin.cfg neben diesem Skript liegt; $4 ist die
+# Version, die LoxBerry den Hooks uebergibt, und dient als Rueckfall.
+PLUGIN_VERSION="$(grep -m1 '^VERSION=' "$(dirname "$0")/plugin.cfg" 2>/dev/null | cut -d= -f2 | tr -d '[:space:]')"
+[ -n "$PLUGIN_VERSION" ] || PLUGIN_VERSION="${4:-}"
+[ -n "$PLUGIN_VERSION" ] || PLUGIN_VERSION="unknown"
+
 # Geräte-ID aus /etc/machine-id generieren (stabil und anonymisiert)
 if [ -f /etc/machine-id ]; then
     DEVICE_ID=$(cat /etc/machine-id | sha256sum | cut -c1-16)
@@ -17,7 +25,7 @@ if [ -f /etc/machine-id ]; then
     TRACKING_DATA=$(cat <<EOF
 {
   "event": "plugin_installed",
-  "plugin_version": "1.1.9",
+  "plugin_version": "${PLUGIN_VERSION}",
   "plugin_name": "SonoX",
   "timestamp": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 }

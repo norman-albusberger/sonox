@@ -3,7 +3,9 @@ require_once "loxberry_system.php";
 require_once "loxberry_io.php";
 require_once "loxberry_web.php";
 require_once "Sonox.php";
+require_once "includes/FleetReport.php";
 $sonox = new Sonox();
+$fleet = FleetReport::forThisPlugin();
 $mqttDetails = mqtt_connectiondetails();
 
 error_reporting(E_ALL);
@@ -23,7 +25,19 @@ LBWeb::lbheader($L['PLUGIN.TITLE'], "http://www.loxwiki.eu:80/x/2wzL", "help.htm
 $successMessage = "";
 $errorMessage = "";
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['fleet_save'])) {
+    // Eigenes Formular: aendert nichts an settings.json und braucht keinen
+    // Neustart des Dienstes.
+    $saved = $fleet->saveSettings(
+        ($_POST['fleet_location_enabled'] ?? '') === 'true',
+        (string) ($_POST['fleet_location_label'] ?? '')
+    );
+    if ($saved) {
+        $successMessage = "{$L['COMMON.SAVED']}";
+    } else {
+        $errorMessage = $L['FLEET.SAVE_ERROR'];
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $port = $_POST['port'];
     $mqttActive = $_POST['mqttActive']==='true';
 
@@ -95,6 +109,8 @@ $settings = $sonox->readSettings();
 
     <button type="submit" class="btn btn-primary"><?= $L['SETTINGS.SAVE'] ?></button>
 </form>
+
+<?php require __DIR__ . "/includes/fleet_section.php"; ?>
 
 <hr>
 

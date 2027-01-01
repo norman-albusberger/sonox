@@ -46,6 +46,13 @@ SonoX integrates Sonos (especially the S1 version.) speakers with your Loxone Sm
     - Test commands and copy URLs for integration.
     - Settings for changing the port and other.
 
+# Device report
+Once a day the plugin sends a short report to https://telemetry.sonox.net: plugin version, model and health of the LoxBerry, LoxBerry/OS/PHP version, and the model, generation (S1/S2) and firmware of each Sonos player. It is stored under a random id.
+
+Never sent: room names, IP or MAC addresses, host name, passwords, Miniserver data, or anything you play or announce. Under **Settings → Device report** you can see exactly what is sent.
+
+The report also includes the location: a name you can enter yourself, and the country and region the SonoX server derives from the connection. You can switch the location off on the same page; SonoX then deletes what it stored. The report itself cannot be switched off. The code is in `webfrontend/htmlauth/includes/FleetReport.php`.
+
 # License
 Distributed under the MIT License. See the LICENSE file for details.
 

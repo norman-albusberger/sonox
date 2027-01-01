@@ -1,0 +1,23 @@
+#!/bin/sh
+# Daily fleet report (see FleetReport.php in the plugin's web folder).
+#
+# LoxBerry copies this file to system/cron/cron.daily/<plugin> and starts it as
+# user loxberry at 04:23 local time - on every LoxBerry at once. The random wait
+# of up to three hours keeps them from arriving at the server in one minute.
+#
+# SOURCE OF TRUTH: reporter/cron.daily in kumkju/sonox-fleet.
+
+# LoxBerry fills in the path when it installs the plugin.
+report="REPLACELBPHTMLAUTHDIR/includes/FleetReport.php"
+
+random=$(od -An -N2 -tu2 /dev/urandom | tr -d ' ')
+sleep $(( ${random:-0} % 10800 ))
+
+# Exit code 75: no answer or a server error, worth another try today.
+for wait in 3600 7200 0; do
+    [ -f "$report" ] || exit 0
+    php "$report" --send > /dev/null 2>&1
+    [ $? -eq 75 ] || exit 0
+    sleep "$wait"
+done
+exit 0

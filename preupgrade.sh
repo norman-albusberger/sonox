@@ -22,6 +22,11 @@ cp -p -r "$ARGV5/data/plugins/$ARGV3/tts" "$TMPDIR/tts" 2>/dev/null
 echo "<INFO> Sichere device_id.txt..."
 cp -p "$ARGV5/data/plugins/$ARGV3/device_id.txt" "$TMPDIR/device_id.txt" 2>/dev/null
 
+# Kennung und Einstellungen des Geraeteberichts. LoxBerry leert das
+# Datenverzeichnis beim Upgrade; ohne die Kennung waere es danach ein neues Geraet.
+echo "<INFO> Sichere fleet.json..."
+cp -p "$ARGV5/data/plugins/$ARGV3/"fleet*.json "$TMPDIR/" 2>/dev/null
+
 echo "<INFO> Sicherung der .git-Directory für node-sonos-http-api"
 if [ -d "$ARGV5/bin/plugins/$ARGV3/node-sonos-http-api/.git" ]; then
     mkdir -p "$TMPDIR/git"
